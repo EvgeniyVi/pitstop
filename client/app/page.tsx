@@ -16,6 +16,7 @@ import {
   rem,
 } from '@mantine/core';
 import './style.css'
+import { authClient } from '@/lib/auth-client';
 
 interface LoginResponse {
   token?: string;
@@ -75,37 +76,38 @@ export default function LoginPage() {
   };
 
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setErrorMessage(null);
+const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+  setErrorMessage(null);
 
-    const validationError = validateForm();
-    if (validationError) {
-      setErrorMessage(validationError);
-      return;
+  const validationError = validateForm();
+  if (validationError) {
+    setErrorMessage(validationError);
+    return;
+  }
+
+  setIsSubmitting(true);
+
+  try {
+    const { error } = await authClient.signIn.email({
+      email: email.trim(),
+      password,
+    });
+
+    
+    if (error) {
+      setErrorMessage(error.message || 'Invalid email or password');
+      return; 
     }
 
-    setIsSubmitting(true);
-
-    try {
-      await loginRequest({
-        email: email.trim(),
-        password,
-      });
-
-     
-      router.push('/garage');
-      router.refresh();
-    } catch (error) {
-      if (error instanceof Error) {
-        setErrorMessage(error.message);
-      } else {
-        setErrorMessage('An unexpected error occurred. Please try again.');
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+    router.push('/garage');
+    router.refresh();
+  } catch {
+    setErrorMessage('An unexpected error occurred. Please try again.');
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
 
   return (
