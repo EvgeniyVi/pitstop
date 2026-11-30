@@ -17,6 +17,15 @@ import {
 import './style.css';
 import { authClient } from '@/lib/auth-client';
 import Link from 'next/link';
+import { useForm } from '@mantine/form';
+import {
+  EMAIL_IS_REQUIRED,
+  INVALID_EMAIL,
+  PASSWORD_IS_REQUIRED,
+  PASSWORD_MUST_BE,
+} from '../constants';
+import { authValidate } from '../authValidate';
+import { LoginValues } from '../interfaces/interface';
 
 interface LoginResponse {
   token?: string;
@@ -29,71 +38,30 @@ interface LoginResponse {
 export default function LoginPage() {
   const router = useRouter();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const validateForm = (): string | null => {
-    if (!email.trim()) {
-      return 'Email is required';
-    }
-    if (!/\S+@\S+\.\S+/.test(email)) {
-      return 'Invalid email format';
-    }
-    if (password.length < 6) {
-      return 'Password must be at least 6 characters long';
-    }
-    return null;
-  };
+  const loginForm = useForm({
+    mode: 'uncontrolled',
+    initialValues: {
+      email: '',
+      password: '',
+    },
+    validate: authValidate,
+  });
 
-  const loginRequest = async (payload: {
-    email: string;
-    password: string;
-  }): Promise<LoginResponse> => {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
-
-    const response = await fetch(`${apiUrl}/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include',
-      body: JSON.stringify(payload),
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(data.message || 'Invalid email or password');
-    }
-
-    return data;
-  };
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleSubmit = async (values: LoginValues) => {
     setErrorMessage(null);
-
-    const validationError = validateForm();
-    if (validationError) {
-      setErrorMessage(validationError);
-      return;
-    }
-
     setIsSubmitting(true);
-
     try {
       const { error } = await authClient.signIn.email({
-        email: email.trim(),
-        password,
+        email: values.email.trim(),
+        password: values.password,
       });
-
       if (error) {
-        setErrorMessage(error.message || 'Invalid email or password');
+        setErrorMessage(error.message || 'Could not create account');
         return;
       }
-
       router.push('/garage');
       router.refresh();
     } catch {
@@ -114,7 +82,7 @@ export default function LoginPage() {
         </Text>
 
         <Paper bg="white" withBorder shadow="md" p={30} radius="md">
-          <form onSubmit={handleSubmit} noValidate>
+          <form onSubmit={loginForm.onSubmit(handleSubmit)} noValidate>
             <Stack gap="md">
               {errorMessage && (
                 <Alert color="red" variant="light" title="Error">
@@ -127,20 +95,16 @@ export default function LoginPage() {
                 placeholder="driver@example.com"
                 type="email"
                 required
-                value={email}
-                onChange={(event) => setEmail(event.currentTarget.value)}
                 disabled={isSubmitting}
-                error={errorMessage && email.trim() === ''}
+                {...loginForm.getInputProps('email')}
               />
 
               <PasswordInput
                 label="Password"
                 placeholder="Your password"
                 required
-                value={password}
-                onChange={(event) => setPassword(event.currentTarget.value)}
                 disabled={isSubmitting}
-                error={errorMessage && password.length < 6}
+                {...loginForm.getInputProps('password')}
               />
 
               <Button type="submit" fullWidth mt="xl" loading={isSubmitting}>

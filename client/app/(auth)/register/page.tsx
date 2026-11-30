@@ -22,11 +22,13 @@ import {
   INVALID_EMAIL,
   PASSWORD_DO_NOT_MATCH,
   PASSWORD_MUST_BE,
-} from './constants';
+} from '../constants';
 import './style.css';
 import { authClient } from '@/lib/auth-client';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { authValidate } from '../authValidate';
+import { authI, RegisterValues } from '../interfaces/interface';
 
 const Register = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,18 +45,7 @@ const Register = () => {
     validate: {
       name: (value) => (value.trim().length > 0 ? null : NAME_IS_REQUIRED),
 
-      email: (value) => {
-        const trimmed = value.trim();
-        if (!trimmed) return EMAIL_IS_REQUIRED;
-        return /^\S+@\S+\.\S+$/.test(trimmed) ? null : INVALID_EMAIL;
-      },
-
-      password: (value) => {
-        if (!value) return PASSWORD_IS_REQUIRED;
-        if (value.length < 8) return PASSWORD_MUST_BE;
-        return null;
-      },
-
+      ...authValidate,
       confirmPassword: (value, values) => {
         if (!value) return CONFIRM_YOUR_PASSWORD;
         if (value !== values.password) return PASSWORD_DO_NOT_MATCH;
@@ -63,7 +54,7 @@ const Register = () => {
     },
   });
 
-  const handleSubmit = async (values: any) => {
+  const handleSubmit = async (values: RegisterValues) => {
     setErrorMessage('');
     setIsSubmitting(true);
 
