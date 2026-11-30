@@ -1,0 +1,32 @@
+.auth-page-wrapper {
+  background-image: url('/LoginBackground.jpg');
+  background-size: cover;
+  background-position: left center;
+  background-repeat: no-repeat;
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8%;
+  box-sizing: border-box;
+}
+
+.auth-form-container {
+  margin-left: 0;
+  margin-right: 0;
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .auth-page-wrapper {
+    justify-content: center;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .auth-form-container {
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
