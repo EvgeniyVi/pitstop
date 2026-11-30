@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import { toNodeHandler } from "better-auth/node";
 import { sequelize } from './db.js';
 import { auth } from './lib/auth.ts';
+import { requireAuth } from './middlewares/middleware.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -19,7 +20,7 @@ app.use(
 );
 
 app.all("/api/auth/*splat", toNodeHandler(auth));
-
+app.use('/api', requireAuth);
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
