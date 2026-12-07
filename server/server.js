@@ -1,13 +1,13 @@
 // server.js
 import 'dotenv/config';
-import express from 'express';
+import express, { Router } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { toNodeHandler } from "better-auth/node";
 import { sequelize } from './db.js';
 import { auth } from './lib/auth.ts';
 import { requireAuth } from './middlewares/middleware.ts';
-
+import routes from './routes/index.js';
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
 
@@ -25,6 +25,8 @@ app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
 // 2. Роуты
+app.use('/api', routes);
+
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok' });
 });
