@@ -6,8 +6,8 @@ export const userService = {
     const { data } = await api.get<userProfile[]>('api/users');
     return data;
   },
-  
-  async getById(id: string): Promise<userProfile> {
+
+  async getById(id: string | null): Promise<userProfile> {
     const { data } = await api.get<userProfile>(`api/users/${id}`);
     return data;
   },

@@ -9,3 +9,11 @@ export function useUsers() {
     queryFn: userService.getAll,
   });
 }
+
+export function useUserById(id?: string | null) {
+  return useQuery({
+    queryKey:['user', id],
+    queryFn: () => userService.getById(id!),
+    enabled: Boolean(id),
+  });
+}

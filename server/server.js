@@ -27,9 +27,7 @@ app.use(cookieParser());
 // 2. Роуты
 app.use('/api', routes);
 
-app.get('/api/health', (req, res) => {
-  res.status(200).json({ status: 'ok' });
-});
+
 
 
 app.use((req, res) => {

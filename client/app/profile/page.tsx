@@ -1,103 +1,333 @@
 'use client';
 
-import { useUsers } from '@/hooks/use-users';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Box,
+  Button,
+  Container,
+  Grid,
+  Group,
+  Loader,
+  Modal,
+  Paper,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { useQueryClient } from '@tanstack/react-query';
+import { useUserById } from '@/hooks/use-users';
+import { authClient, useSession } from '@/lib/auth-client';
+
+function getInitials(name?: string) {
+  if (!name) return '—';
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('');
+}
+
+function formatDate(dateString?: string) {
+  if (!dateString) return '—';
+  return new Date(dateString).toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  });
+}
 
 export default function ProfilePage() {
-  const { data: users, isPending, isError, error, isFetching } = useUsers();
-  console.log(users);
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const { data: session, isPending: isSessionPending } = useSession();
+  const userId = session?.user?.id;
+  const { data: user, isPending, isError, error } = useUserById(userId);
+
+  const [opened, { open, close }] = useDisclosure(false);
+  const [nameInput, setNameInput] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const displayName = user?.name ?? session?.user?.name ?? 'Без имени';
+  const displayEmail = user?.email ?? session?.user?.email ?? '—';
+  const displayId = user?.id ?? userId ?? '—';
+  const createdAt = formatDate(user?.createdAt);
+  const updatedAt = formatDate(user?.updatedAt);
+  const initials = getInitials(displayName);
+
+  useEffect(() => {
+    setNameInput(user?.name ?? session?.user?.name ?? '');
+  }, [user?.name, session?.user?.name]);
+
+  const handleOpenEdit = () => {
+    setActionError(null);
+    setNameInput(displayName === 'Без имени' ? '' : displayName);
+    open();
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = nameInput.trim();
+
+    if (!trimmedName) {
+      setActionError('Введите имя');
+      return;
+    }
+
+    setIsSaving(true);
+    setActionError(null);
+
+    try {
+      const { error: updateError } = await authClient.updateUser({
+        name: trimmedName,
+      });
+
+      if (updateError) {
+        setActionError(updateError.message || 'Не удалось обновить профиль');
+        return;
+      }
+
+      if (userId) {
+        await queryClient.invalidateQueries({ queryKey: ['user', userId] });
+      }
+
+      close();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Ошибка при сохранении');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    setActionError(null);
+
+    try {
+      await authClient.signOut({
+        fetchOptions: {
+          onSuccess: () => {
+            queryClient.clear();
+            router.push('/login');
+            router.refresh();
+          },
+        },
+      });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Не удалось выйти из аккаунта');
+      setIsSigningOut(false);
+    }
+  };
+
+  if (isSessionPending || (Boolean(userId) && isPending)) {
+    return (
+      <Container size="md" py="xl">
+        <Group gap="sm">
+          <Loader size="sm" />
+          <Text size="sm" c="dimmed">
+            Загрузка профиля...
+          </Text>
+        </Group>
+      </Container>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Container size="md" py="xl">
+        <Alert color="red" title="Ошибка загрузки профиля">
+          {error instanceof Error ? error.message : 'Неизвестная ошибка'}
+        </Alert>
+      </Container>
+    );
+  }
+
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      {/* Шапка профиля */}
-      <section className="flex flex-col gap-4 rounded-xl border p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          {/* Аватар */}
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border text-lg font-semibold">
-            {/* Инициалы или <img> */}
-            PS
-          </div>
+    <Container size="md" py="xl">
+      <Stack gap="lg">
+        {actionError && (
+          <Alert color="red" withCloseButton onClose={() => setActionError(null)}>
+            {actionError}
+          </Alert>
+        )}
 
-          <div>
-            <h1 className="text-2xl font-bold">Имя пользователя</h1>
-            <p className="text-sm opacity-75">user@example.com</p>
-            <span className="mt-1 inline-block rounded-md border px-2 py-0.5 text-xs">
-              Статус аккаунта / Роль
-            </span>
-          </div>
-        </div>
+        {/* Шапка профиля */}
+        <Paper withBorder p="lg" radius="md">
+          <Group justify="space-between" align="center" wrap="wrap" gap="md">
+            <Group gap="md">
+              <Avatar size={64} radius="xl" variant="outline">
+                {initials}
+              </Avatar>
 
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="rounded-lg border px-4 py-2 text-sm font-medium">
-            Редактировать профиль
-          </button>
-          <button type="button" className="rounded-lg border px-4 py-2 text-sm font-medium">
-            Выйти
-          </button>
-        </div>
-      </section>
+              <Box>
+                <Title order={2}>{displayName}</Title>
+                <Text size="sm" c="dimmed">
+                  {displayEmail}
+                </Text>
+                <Badge mt={6} variant="outline" size="sm">
+                  Активный аккаунт
+                </Badge>
+              </Box>
+            </Group>
 
-      {/* Основная информация и краткая сводка */}
-      <div className="mt-6 grid gap-6 md:grid-cols-3">
-        {/* Детали аккаунта */}
-        <section className="rounded-xl border p-6 md:col-span-2">
-          <h2 className="text-lg font-semibold">Данные аккаунта</h2>
+            <Group gap="xs">
+              <Button variant="default" onClick={handleOpenEdit}>
+                Редактировать профиль
+              </Button>
+              <Button variant="default" loading={isSigningOut} onClick={handleSignOut}>
+                Выйти
+              </Button>
+            </Group>
+          </Group>
+        </Paper>
 
-          <dl className="mt-4 divide-y text-sm">
-            <div className="flex justify-between py-3">
-              <dt className="opacity-70">Имя</dt>
-              <dd className="font-medium">—</dd>
-            </div>
-            <div className="flex justify-between py-3">
-              <dt className="opacity-70">Email</dt>
-              <dd className="font-medium">—</dd>
-            </div>
-            <div className="flex justify-between py-3">
-              <dt className="opacity-70">ID пользователя</dt>
-              <dd className="font-mono text-xs">—</dd>
-            </div>
-            <div className="flex justify-between py-3">
-              <dt className="opacity-70">Дата регистрации</dt>
-              <dd className="font-medium">—</dd>
-            </div>
-          </dl>
-        </section>
+        {/* Основная информация и сводка */}
+        <Grid gutter="lg">
+          <Grid.Col span={{ base: 12, md: 8 }}>
+            <Paper withBorder p="lg" radius="md" h="100%">
+              <Title order={4} mb="md">
+                Данные аккаунта
+              </Title>
 
-        {/* Сводка по гаражу / сессии */}
-        <section className="rounded-xl border p-6">
-          <h2 className="text-lg font-semibold">Сводка</h2>
+              <Stack gap="sm">
+                <Group
+                  justify="space-between"
+                  py="xs"
+                  style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}
+                >
+                  <Text size="sm" c="dimmed">
+                    Имя
+                  </Text>
+                  <Text size="sm" fw={500}>
+                    {displayName}
+                  </Text>
+                </Group>
 
-          <div className="mt-4 space-y-3 text-sm">
-            <div className="rounded-lg border p-3">
-              <div className="opacity-70">Авто в гараже</div>
-              <div className="mt-1 text-xl font-bold">0</div>
-            </div>
+                <Group
+                  justify="space-between"
+                  py="xs"
+                  style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}
+                >
+                  <Text size="sm" c="dimmed">
+                    Email
+                  </Text>
+                  <Text size="sm" fw={500}>
+                    {displayEmail}
+                  </Text>
+                </Group>
 
-            <div className="rounded-lg border p-3">
-              <div className="opacity-70">Активная сессия</div>
-              <div className="mt-1 font-medium">Подтверждена</div>
-            </div>
-          </div>
-        </section>
-      </div>
+                <Group
+                  justify="space-between"
+                  py="xs"
+                  style={{ borderBottom: '1px solid var(--mantine-color-default-border)' }}
+                >
+                  <Text size="sm" c="dimmed">
+                    ID пользователя
+                  </Text>
+                  <Text size="xs" ff="monospace">
+                    {displayId}
+                  </Text>
+                </Group>
 
-      {/* Безопасность / Сессии */}
-      <section className="mt-6 rounded-xl border p-6">
-        <h2 className="text-lg font-semibold">Безопасность и сессии</h2>
-        <p className="mt-1 text-sm opacity-75">
-          Здесь можно вывести список активных сессий или смену пароля.
-        </p>
+                <Group justify="space-between" py="xs">
+                  <Text size="sm" c="dimmed">
+                    Дата регистрации
+                  </Text>
+                  <Text size="sm" fw={500}>
+                    {createdAt}
+                  </Text>
+                </Group>
+              </Stack>
+            </Paper>
+          </Grid.Col>
 
-        <div className="mt-4 rounded-lg border p-4 text-sm">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="font-medium">Текущее устройство / браузер</p>
-              <p className="text-xs opacity-70">Последняя активность: —</p>
-            </div>
-            <button type="button" className="rounded-lg border px-3 py-1.5 text-xs font-medium">
-              Завершить сессию
-            </button>
-          </div>
-        </div>
-      </section>
-    </main>
+          <Grid.Col span={{ base: 12, md: 4 }}>
+            <Paper withBorder p="lg" radius="md" h="100%">
+              <Title order={4} mb="md">
+                Сводка
+              </Title>
+
+              <Stack gap="sm">
+                <Paper withBorder p="sm" radius="sm">
+                  <Text size="xs" c="dimmed">
+                    Авто в гараже
+                  </Text>
+                  <Text size="xl" fw={700} mt={4}>
+                    0
+                  </Text>
+                </Paper>
+
+                <Paper withBorder p="sm" radius="sm">
+                  <Text size="xs" c="dimmed">
+                    Активная сессия
+                  </Text>
+                  <Text size="sm" fw={500} mt={4}>
+                    {session?.session ? 'Подтверждена' : 'Не активна'}
+                  </Text>
+                </Paper>
+              </Stack>
+            </Paper>
+          </Grid.Col>
+        </Grid>
+
+        {/* Безопасность / Сессии */}
+        <Paper withBorder p="lg" radius="md">
+          <Title order={4}>Безопасность и сессии</Title>
+          <Text size="sm" c="dimmed" mt={4}>
+            Управление текущей сессией аккаунта.
+          </Text>
+
+          <Paper withBorder p="md" radius="sm" mt="md">
+            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+              <Box>
+                <Text size="sm" fw={500}>
+                  Текущее устройство / браузер
+                </Text>
+                <Text size="xs" c="dimmed">
+                  Последнее обновление: {updatedAt}
+                </Text>
+              </Box>
+
+              <Button size="xs" variant="default" loading={isSigningOut} onClick={handleSignOut}>
+                Завершить сессию
+              </Button>
+            </Group>
+          </Paper>
+        </Paper>
+      </Stack>
+
+      {/* Модалка редактирования имени */}
+      <Modal opened={opened} onClose={close} title="Редактировать профиль" centered>
+        <form onSubmit={handleSaveProfile}>
+          <Stack gap="md">
+            <TextInput
+              label="Имя"
+              placeholder="Введите имя"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.currentTarget.value)}
+              required
+            />
+
+            <Group justify="flex-end" gap="xs">
+              <Button variant="default" onClick={close} disabled={isSaving}>
+                Отмена
+              </Button>
+              <Button type="submit" loading={isSaving}>
+                Сохранить
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      </Modal>
+    </Container>
   );
 }
