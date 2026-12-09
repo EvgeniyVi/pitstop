@@ -1,5 +1,5 @@
 import { api } from '@/lib/axios';
-import { userProfile } from '@/app/(interfaces)/user';
+import { userProfile } from '@/(interfaces)/user';
 
 export const userService = {
   async getAll(): Promise<userProfile[]> {

@@ -9,5 +9,8 @@
     "dev:client": "npm run dev --workspace=client",
     "dev:server": "npm run nodemon --workspace=server",
     "install:all": "npm install"
+  },
+  "dependencies": {
+    "moment": "^2.31.0"
   }
 }
